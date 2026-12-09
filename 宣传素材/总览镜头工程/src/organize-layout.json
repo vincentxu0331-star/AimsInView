@@ -1,0 +1,183 @@
+{
+  "sourceRow": {
+    "x": 290,
+    "y": 822,
+    "width": 1013,
+    "height": 66
+  },
+  "sourceMenu": {
+    "x": 1257,
+    "y": 828,
+    "width": 44,
+    "height": 45
+  },
+  "actions": {
+    "x": 420,
+    "y": 968,
+    "width": 520,
+    "height": 444
+  },
+  "editButton": {
+    "x": 440,
+    "y": 1083,
+    "width": 480,
+    "height": 45
+  },
+  "edit-before": {
+    "x": 420,
+    "y": 841,
+    "width": 520,
+    "height": 698
+  },
+  "edit-ready": {
+    "x": 420,
+    "y": 841,
+    "width": 520,
+    "height": 698
+  },
+  "editSave": {
+    "x": 834,
+    "y": 1475,
+    "width": 86,
+    "height": 44
+  },
+  "noteField": {
+    "x": 440,
+    "y": 1150,
+    "width": 480,
+    "height": 70
+  },
+  "dragSource": {
+    "x": 290,
+    "y": 822,
+    "width": 1013,
+    "height": 88
+  },
+  "dropTarget": {
+    "x": 290,
+    "y": 1984,
+    "width": 1013,
+    "height": 61
+  },
+  "dragDest": {
+    "x": 290,
+    "y": 1955,
+    "width": 1013,
+    "height": 89
+  },
+  "touchMenu": {
+    "x": 354,
+    "y": 786,
+    "width": 44,
+    "height": 45
+  },
+  "touch-actions": {
+    "x": 17,
+    "y": 266,
+    "width": 396,
+    "height": 400
+  },
+  "touchMove": {
+    "x": 37,
+    "y": 425,
+    "width": 356,
+    "height": 45
+  },
+  "touch-choose": {
+    "x": 17,
+    "y": 333,
+    "width": 396,
+    "height": 266
+  },
+  "touchSelect": {
+    "x": 37,
+    "y": 472,
+    "width": 356,
+    "height": 45
+  },
+  "touchConfirm": {
+    "x": 335,
+    "y": 534,
+    "width": 58,
+    "height": 45
+  },
+  "touch-result": {
+    "x": 30,
+    "y": 514,
+    "width": 370,
+    "height": 322
+  },
+  "group": {
+    "x": 290,
+    "y": 1829,
+    "width": 1013,
+    "height": 305
+  },
+  "toolbar": {
+    "x": 290,
+    "y": 704,
+    "width": 1013,
+    "height": 49
+  },
+  "flatList": 753,
+  "sortSelect": {
+    "x": 644,
+    "y": 682,
+    "width": 120,
+    "height": 45
+  },
+  "filterAll": {
+    "x": 48,
+    "y": 682,
+    "width": 50,
+    "height": 45
+  },
+  "filterCompleted": {
+    "x": 98,
+    "y": 682,
+    "width": 64,
+    "height": 45
+  },
+  "filterOpen": {
+    "x": 162,
+    "y": 682,
+    "width": 64,
+    "height": 45
+  },
+  "manualFirst": {
+    "x": 46,
+    "y": 738,
+    "width": 718,
+    "height": 89
+  },
+  "manualSecond": {
+    "x": 46,
+    "y": 826,
+    "width": 718,
+    "height": 67
+  },
+  "manualRowMenu": {
+    "x": 718,
+    "y": 833,
+    "width": 44,
+    "height": 45
+  },
+  "manual-menu": {
+    "x": 145,
+    "y": 856,
+    "width": 520,
+    "height": 488
+  },
+  "moveUp": {
+    "x": 165,
+    "y": 1191,
+    "width": 480,
+    "height": 45
+  },
+  "returned": {
+    "x": 290,
+    "y": 1829,
+    "width": 1013,
+    "height": 305
+  }
+}

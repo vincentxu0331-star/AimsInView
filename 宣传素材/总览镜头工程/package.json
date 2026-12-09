@@ -1,0 +1,27 @@
+{
+  "name": "aimsinview-overview",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio src/index.tsx",
+    "render:film": "remotion render src/index.tsx PortfolioFilm ../AimsInView-只剩五天-宣传片.mp4",
+    "render:postponement": "remotion render src/index.tsx PortfolioPostponement ../AimsInView-作品集篇-06-延期与历史补录.mp4 --muted",
+    "render:schedule": "remotion render src/index.tsx PortfolioSchedule ../AimsInView-作品集篇-05-周五的任务.mp4 --muted",
+    "render:execution": "remotion render src/index.tsx PortfolioExecution ../AimsInView-作品集篇-04-执行与进度.mp4",
+    "render:organize": "remotion render src/index.tsx PortfolioOrganize ../AimsInView-作品集篇-03-整理任务-操作引导版.mp4 --muted",
+    "render:task": "remotion render src/index.tsx PortfolioTask ../AimsInView-作品集篇-02-分类与添加任务-顺接版.mp4 --muted",
+    "render:opening": "remotion render src/index.tsx PortfolioOpening ../AimsInView-作品集篇-01-开场.mp4 --muted",
+    "render:tablet": "remotion render src/index.tsx TabletExploded ../AimsInView-02-横屏平板拆解.mp4 --muted",
+    "render": "remotion render src/index.tsx Overview ../AimsInView-01-总览.mp4 --muted"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.484",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "remotion": "4.0.484"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.17",
+    "typescript": "6.0.3"
+  }
+}

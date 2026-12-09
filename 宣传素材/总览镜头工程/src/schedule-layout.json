@@ -1,0 +1,194 @@
+{
+  "page": {
+    "width": 1360,
+    "height": 2380
+  },
+  "todayLink": {
+    "x": 16,
+    "y": 166,
+    "width": 200,
+    "height": 47
+  },
+  "add": {
+    "x": 1213,
+    "y": 143,
+    "width": 112,
+    "height": 45
+  },
+  "longTerm": {
+    "x": 16,
+    "y": 219,
+    "width": 200,
+    "height": 47
+  },
+  "titleField": {
+    "x": 440,
+    "y": 1110,
+    "width": 480,
+    "height": 44
+  },
+  "type-0": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "type-1": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "type-2": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "type-3": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "type-4": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "type-5": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "type-6": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "type-7": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "categoryField": {
+    "x": 440,
+    "y": 1190,
+    "width": 235,
+    "height": 44
+  },
+  "category": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "dateField": {
+    "x": 685,
+    "y": 1190,
+    "width": 235,
+    "height": 44
+  },
+  "friday": {
+    "x": 420,
+    "y": 1006,
+    "width": 520,
+    "height": 368
+  },
+  "details": {
+    "x": 440,
+    "y": 1248,
+    "width": 480,
+    "height": 44
+  },
+  "advanced": {
+    "x": 420,
+    "y": 829,
+    "width": 520,
+    "height": 722
+  },
+  "dueDate": {
+    "x": 442,
+    "y": 1345,
+    "width": 233,
+    "height": 45
+  },
+  "dueTime": {
+    "x": 685,
+    "y": 1345,
+    "width": 233,
+    "height": 45
+  },
+  "due-day": {
+    "x": 420,
+    "y": 829,
+    "width": 520,
+    "height": 722
+  },
+  "ready": {
+    "x": 420,
+    "y": 829,
+    "width": 520,
+    "height": 722
+  },
+  "save": {
+    "x": 834,
+    "y": 1486,
+    "width": 86,
+    "height": 45
+  },
+  "dates": [
+    {
+      "x": 290,
+      "y": 238,
+      "width": 188,
+      "height": 45
+    },
+    {
+      "x": 290,
+      "y": 859,
+      "width": 188,
+      "height": 45
+    },
+    {
+      "x": 290,
+      "y": 984,
+      "width": 195,
+      "height": 45
+    },
+    {
+      "x": 290,
+      "y": 1109,
+      "width": 192,
+      "height": 45
+    }
+  ],
+  "fridayButton": {
+    "x": 290,
+    "y": 1109,
+    "width": 192,
+    "height": 45
+  },
+  "fridayTask": {
+    "x": 290,
+    "y": 1153,
+    "width": 1013,
+    "height": 63
+  },
+  "destination": {
+    "x": 290,
+    "y": 1310,
+    "width": 1013,
+    "height": 66
+  },
+  "dayInput": {
+    "x": 340,
+    "y": 237,
+    "width": 157,
+    "height": 45
+  }
+}

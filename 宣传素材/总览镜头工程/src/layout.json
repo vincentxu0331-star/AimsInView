@@ -1,0 +1,104 @@
+{
+  "width": 1360,
+  "height": 1922,
+  "parts": [
+    {
+      "file": "part-0.png",
+      "x": 9,
+      "y": 18,
+      "width": 214,
+      "height": 62
+    },
+    {
+      "file": "part-1.png",
+      "x": 9,
+      "y": 106,
+      "width": 214,
+      "height": 61
+    },
+    {
+      "file": "part-2.png",
+      "x": 9,
+      "y": 159,
+      "width": 214,
+      "height": 61
+    },
+    {
+      "file": "part-3.png",
+      "x": 9,
+      "y": 212,
+      "width": 214,
+      "height": 61
+    },
+    {
+      "file": "part-4.png",
+      "x": 9,
+      "y": 265,
+      "width": 214,
+      "height": 61
+    },
+    {
+      "file": "part-5.png",
+      "x": 9,
+      "y": 1843,
+      "width": 214,
+      "height": 68
+    },
+    {
+      "file": "part-6.png",
+      "x": 261,
+      "y": 16,
+      "width": 78,
+      "height": 32
+    },
+    {
+      "file": "part-7.png",
+      "x": 1219,
+      "y": 16,
+      "width": 113,
+      "height": 32
+    },
+    {
+      "file": "part-8.png",
+      "x": 261,
+      "y": 97,
+      "width": 1071,
+      "height": 129
+    },
+    {
+      "file": "part-9.png",
+      "x": 261,
+      "y": 239,
+      "width": 1071,
+      "height": 406
+    },
+    {
+      "file": "part-10.png",
+      "x": 261,
+      "y": 648,
+      "width": 657,
+      "height": 316
+    },
+    {
+      "file": "part-11.png",
+      "x": 921,
+      "y": 648,
+      "width": 411,
+      "height": 332
+    },
+    {
+      "file": "part-12.png",
+      "x": 261,
+      "y": 983,
+      "width": 1071,
+      "height": 320
+    },
+    {
+      "file": "part-13.png",
+      "x": 261,
+      "y": 1306,
+      "width": 1071,
+      "height": 582
+    }
+  ]
+}

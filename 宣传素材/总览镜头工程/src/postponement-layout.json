@@ -1,0 +1,186 @@
+{
+  "page": {
+    "width": 1360,
+    "height": 2720
+  },
+  "back": {
+    "x": 553,
+    "y": 237,
+    "width": 72,
+    "height": 45
+  },
+  "date": {
+    "x": 340,
+    "y": 237,
+    "width": 157,
+    "height": 45
+  },
+  "dateHeading": {
+    "x": 268,
+    "y": 104,
+    "width": 176,
+    "height": 21
+  },
+  "prev": {
+    "x": 290,
+    "y": 237,
+    "width": 44,
+    "height": 45
+  },
+  "next": {
+    "x": 503,
+    "y": 237,
+    "width": 44,
+    "height": 45
+  },
+  "menu": {
+    "x": 1257,
+    "y": 1986,
+    "width": 44,
+    "height": 45
+  },
+  "original": {
+    "x": 290,
+    "y": 1979,
+    "width": 1013,
+    "height": 67
+  },
+  "actions": {
+    "x": 420,
+    "y": 1116,
+    "width": 520,
+    "height": 488
+  },
+  "postpone": {
+    "x": 440,
+    "y": 1407,
+    "width": 480,
+    "height": 45
+  },
+  "confirm": {
+    "x": 420,
+    "y": 1227,
+    "width": 520,
+    "height": 266
+  },
+  "destination": {
+    "x": 440,
+    "y": 1366,
+    "width": 480,
+    "height": 45
+  },
+  "confirmButton": {
+    "x": 862,
+    "y": 1428,
+    "width": 58,
+    "height": 45
+  },
+  "deferred": {
+    "x": 290,
+    "y": 1979,
+    "width": 1013,
+    "height": 116
+  },
+  "link": {
+    "x": 337,
+    "y": 2038,
+    "width": 141,
+    "height": 45
+  },
+  "tomorrow": {
+    "x": 290,
+    "y": 1375,
+    "width": 1013,
+    "height": 67
+  },
+  "tomorrowHeading": {
+    "x": 268,
+    "y": 104,
+    "width": 176,
+    "height": 21
+  },
+  "add": {
+    "x": 1213,
+    "y": 143,
+    "width": 112,
+    "height": 45
+  },
+  "field": {
+    "x": 440,
+    "y": 1280,
+    "width": 480,
+    "height": 44
+  },
+  "history-empty": {
+    "x": 420,
+    "y": 1176,
+    "width": 520,
+    "height": 368
+  },
+  "history-type-1": {
+    "x": 420,
+    "y": 1176,
+    "width": 520,
+    "height": 368
+  },
+  "history-type-2": {
+    "x": 420,
+    "y": 1176,
+    "width": 520,
+    "height": 368
+  },
+  "history-type-3": {
+    "x": 420,
+    "y": 1176,
+    "width": 520,
+    "height": 368
+  },
+  "history-type-4": {
+    "x": 420,
+    "y": 1176,
+    "width": 520,
+    "height": 368
+  },
+  "history-type-5": {
+    "x": 420,
+    "y": 1176,
+    "width": 520,
+    "height": 368
+  },
+  "history-type-6": {
+    "x": 420,
+    "y": 1176,
+    "width": 520,
+    "height": 368
+  },
+  "history-type-7": {
+    "x": 420,
+    "y": 1176,
+    "width": 520,
+    "height": 368
+  },
+  "historyCategory": {
+    "x": 440,
+    "y": 1360,
+    "width": 235,
+    "height": 44
+  },
+  "history-ready": {
+    "x": 420,
+    "y": 1176,
+    "width": 520,
+    "height": 368
+  },
+  "save": {
+    "x": 834,
+    "y": 1480,
+    "width": 86,
+    "height": 44
+  },
+  "historical": {
+    "x": 290,
+    "y": 1892,
+    "width": 1013,
+    "height": 88
+  }
+}
