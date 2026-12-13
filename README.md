@@ -55,4 +55,4 @@ The end-to-end suite uses installed Chrome and Playwright WebKit. Stop any exist
 - **Optional Supabase sync.** Apply the base migrations in [`supabase/migrations/`](supabase/migrations/), configure a sign-in account, and set the project URL and publishable key using [`.env.example`](.env.example) before building. Keep administrative credentials out of the frontend. On each device, open **Settings → Cross-device sync** and review the sync preview before enabling it.
 - **Incremental sync.** The third Supabase migration adds the incremental protocol. See the [incremental sync guide (中文)](docs/incremental-sync.md) for per-account activation and rollback.
 
-For the detailed usage guide, backup behaviour, and isolated sync test setup, see the [简体中文 README](README.zh-CN.md).
+For the detailed usage guide, backup behaviour, and isolated sync test setup, see the [detailed user guide (中文)](docs/user-guide.zh-CN.md).
