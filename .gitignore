@@ -6,3 +6,8 @@ playwright-report/
 .env
 .env.local
 .env.*.local
+
+# Local promotional material and generated release archives
+/宣传素材/
+/rollback/
+/aimsinview-production-*.zip
