@@ -6,7 +6,7 @@ import { uncategorized } from '../src/database/categories';
 import { defaultTemplates } from '../src/database/defaults';
 import { db, recordId, resetData } from '../src/database/db';
 import { exportBackup, restoreBackup } from '../src/database/backup';
-import { changeStatus, deleteCategory, moveToCategory, postpone, saveSettings, saveTask, type TaskInput } from '../src/database/tasks';
+import { changeStatus, deleteCategory, deleteRepeatSeries, moveToCategory, postpone, removeRecord, repeatOccurrencesOn, saveSettings, saveTask, updateSeries, type TaskInput } from '../src/database/tasks';
 import { applySync as syncWithConsent, needsContentConsent, prepareSync, reviewSync, type SyncTransport } from '../src/sync/engine';
 import type { Resolution, Snapshot } from '../src/sync/merge';
 import { rebuildSnapshot, type Change } from '../src/sync/delta';
@@ -153,6 +153,91 @@ it('blocks stale plans and asks for a choice when an offline edit conflicts', as
   expect((await cloud.read())?.snapshot.records[0].status).toBe('completed');
   await applySync(conflict, cloud, 'cloud');
   expect((await db.records.get(record.id))?.status).toBe('completed');
+});
+
+it('syncs earlier repeat plans and keeps one one-off when two devices stop the same series', async () => {
+  const cloud = mockCloud();
+  const id = await saveTask({ ...input, title: 'Shared schedule', repeat: { kind: 'daily' } }, date);
+  await changeStatus(recordId(id, date), 'completed');
+  await applySync(await prepareSync(cloud), cloud);
+  const fields = { ...input, title: 'Shared schedule' };
+  const from = '2026-12-10';
+  const stop = '2026-12-13';
+  await updateSeries(id, fields, { kind: 'interval', every: 3 }, date, from);
+  await applySync(await prepareSync(cloud), cloud);
+  expect((await cloud.read())?.snapshot.tasks[0]).toMatchObject({
+    startDate: from, previousSchedules: [{ startDate: date, repeat: { kind: 'daily', until: '2026-12-09' } }],
+  });
+  const original = await exportBackup();
+  const binding = (await readSyncBinding())!;
+  await updateSeries(id, fields, { kind: 'once' }, date, stop);
+  await applySync(await prepareSync(cloud), cloud);
+
+  await restoreBackup(original);
+  await db.syncState.put(binding);
+  await updateSeries(id, fields, { kind: 'once' }, date, stop);
+  const plan = await prepareSync(cloud);
+  expect(reviewSync(plan).conflicts).toEqual([]);
+  await applySync(plan, cloud);
+  expect(await db.records.where('date').equals(stop).count()).toBe(1);
+  expect(await repeatOccurrencesOn('2026-12-08', [])).toMatchObject([{ taskId: id }]);
+  expect(await repeatOccurrencesOn('2026-12-16', [])).toEqual([]);
+  expect(await db.records.get(recordId(id, date))).toMatchObject({ status: 'completed' });
+});
+
+it.each(['completion', 'postponement'] as const)('keeps a repeat date exception when it races an offline %s', async (change) => {
+  const cloud = mockCloud();
+  const id = await saveTask({ ...input, title: 'Shared daily', repeat: { kind: 'daily' } }, date);
+  await applySync(await prepareSync(cloud), cloud);
+  const original = await exportBackup();
+  const binding = (await readSyncBinding())!;
+  const occurrence = recordId(id, '2026-12-07');
+  if (change === 'completion') await changeStatus(occurrence, 'completed');
+  else await postpone(occurrence, '2026-12-09', date);
+  await applySync(await prepareSync(cloud), cloud);
+
+  await restoreBackup(original);
+  await db.syncState.put(binding);
+  await removeRecord(occurrence, false);
+  const plan = await prepareSync(cloud);
+  expect(reviewSync(plan).conflicts).toEqual([]);
+  await applySync(plan, cloud);
+  const result = (await cloud.read())!.snapshot;
+  expect(result.records.find((record) => record.id === occurrence)?.status).toBe('removed');
+  expect(result.tasks.map((task) => task.id)).toEqual([id]);
+  expect(result.deferrals).toHaveLength(0);
+});
+
+it('keeps a series deletion across sync with new occurrences and postponements from an offline device', async () => {
+  const cloud = mockCloud();
+  const id = await saveTask({ ...input, title: 'Reading', repeat: { kind: 'daily' } }, date);
+  const unrelated = await saveTask({ ...input, title: 'Reading', repeat: { kind: 'daily' } }, date);
+  await applySync(await prepareSync(cloud), cloud);
+  const original = await exportBackup();
+  const base = (await readSyncBinding())!;
+  await changeStatus(recordId(id, date), 'completed');
+  await postpone(recordId(id, '2026-12-07'), '2026-12-10', date);
+  await changeStatus(recordId(unrelated, date), 'completed');
+  await applySync(await prepareSync(cloud), cloud);
+  const stale = await exportBackup();
+  const staleBinding = (await readSyncBinding())!;
+
+  await restoreBackup(original);
+  await db.syncState.put(base);
+  await deleteRepeatSeries(recordId(id, date));
+  const plan = await prepareSync(cloud);
+  expect(reviewSync(plan).conflicts).toEqual([]);
+  await applySync(plan, cloud);
+  const current = (await cloud.read())!.snapshot;
+  expect(current.tasks.map((task) => task.id)).toEqual([unrelated]);
+  expect(current.records).toMatchObject([{ taskId: unrelated, status: 'completed' }]);
+  expect(current.deferrals).toHaveLength(0);
+
+  await restoreBackup(stale);
+  await db.syncState.put(staleBinding);
+  await changeStatus(recordId(id, '2026-12-11'), 'completed');
+  await applySync(await prepareSync(cloud), cloud);
+  expect(await db.tasks.toArray()).toMatchObject([{ id: unrelated }]);
 });
 
 it.each(['device', 'cloud'] as const)('keeps the %s postponement and syncs independent edits on both devices', async (keep) => {

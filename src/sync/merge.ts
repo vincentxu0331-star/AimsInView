@@ -1,6 +1,7 @@
 import { validateBackup } from '../database/backup';
 import { isLegacyTemplate } from '../database/defaults';
 import { categoryFields, uncategorized } from '../database/categories';
+import { pruneRepeats, repeatDateExceptions } from '../database/repeatDeletion';
 import { preferencesSchema, type Backup, type Preferences } from '../database/schema';
 
 export const tables = ['categories', 'tasks', 'records', 'days', 'deferrals', 'templates'] as const;
@@ -171,6 +172,24 @@ function mergeDeferrals(base: Snapshot | undefined, device: ExtendedSnapshot, cl
 export function mergeSnapshots(base: Snapshot | undefined, device: ExtendedSnapshot, cloud: Snapshot | undefined, today: string,
   resolution?: Resolution, deferralChoices: DeferralChoices = {}) {
   const conflicts: Conflict[] = [];
+  if (cloud) {
+    const localTasks = new Set(device.tasks.map((task) => task.id));
+    const remoteTasks = new Set(cloud.tasks.map((task) => task.id));
+    const deletedSeries = new Set(base?.tasks.filter((task) => task.repeat.kind !== 'once'
+      && (!localTasks.has(task.id) || !remoteTasks.has(task.id))).map((task) => task.id));
+    if (deletedSeries.size) {
+      device = { ...device, ...pruneRepeats(device, deletedSeries) };
+      cloud = { ...cloud, ...pruneRepeats(cloud, deletedSeries) };
+    }
+
+    // Removing an occurrence wins over a stale completion or postponement of
+    // the same occurrence. Ordinary task removal keeps its usual sync rules.
+    const exceptions = new Map([...repeatDateExceptions(cloud), ...repeatDateExceptions(device)].map((record) => [record.id, record]));
+    if (exceptions.size) {
+      device = { ...device, ...pruneRepeats(device, new Set(), exceptions) };
+      cloud = { ...cloud, ...pruneRepeats(cloud, new Set(), exceptions) };
+    }
+  }
   if (device.deferrals.length && cloud?.deferrals.length) {
     ({ base, device, cloud } = mergeDeferrals(base, device, cloud, deferralChoices, conflicts));
   }

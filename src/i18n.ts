@@ -18,7 +18,6 @@ export const priorityNames = { high: ['高', 'High'], medium: ['中', 'Medium'],
 export function errorText(error: unknown, t: Translate): string {
   const messages: Record<string, string> = {
     REPEAT_DAY: t('首日未安排执行。请调整起始日或重复规则后再填写执行数据。', 'Nothing is scheduled on the first day. Adjust the start date or repeat rule before adding execution details.'),
-    REPEAT_KIND: t('要停止后续重复，请通过任务菜单归档系列。', 'Archive the series from the task menu to stop future repeats.'),
     INVALID_DATES: t('日期范围无效。请检查起止日期。', 'Invalid date range. Check the start and end dates.'),
     INVALID_BACKUP: t('备份格式、版本或数据关系无效。', 'The backup format, version, or data relationships are invalid.'),
     MISSING: t('任务或分类已变更。请关闭窗口后重试。', 'The task or category changed. Close the dialog and try again.'),

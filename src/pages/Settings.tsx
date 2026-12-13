@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type Rea
 import { exportBackupFile, previewBackupFile, restoreBackupFile } from '../database/backupFile';
 import { db, resetData } from '../database/db';
 import { priorities, themeColors, type Category, type Settings as Preferences, type Task, type Template } from '../database/schema';
-import { categoryImpact, deleteCategory, reorderCategory, reorderTemplate, saveSettings, saveTemplate, setSeriesArchived } from '../database/tasks';
+import { categoryImpact, deleteCategory, reorderCategory, reorderTemplate, repeatingTasks, saveSettings, saveTemplate, setSeriesArchived } from '../database/tasks';
 import { errorText, pageNames, priorityNames, type Translate } from '../i18n';
 import { validZone } from '../utils/dates';
 import { taskNoteFields, taskNoteText } from '../utils/taskNotes';
@@ -56,7 +56,7 @@ export function SettingsPage({ settings, categories, templates, t, today, perfor
     syncSection.current?.scrollIntoView({ block: 'nearest' });
   }, [focusSync]);
   const fileInput = useRef<HTMLInputElement>(null);
-  const series = useLiveQuery(() => db.tasks.filter((task) => task.repeat.kind !== 'once').toArray()) ?? [];
+  const series = useLiveQuery(async () => (await repeatingTasks()).sort((a, b) => indexedDB.cmp(a.id, b.id))) ?? [];
   const completeLabel = t('已保存', 'Saved');
   const apply = (changes: Partial<Preferences>) => void perform(() => saveSettings(changes), completeLabel);
   const name = (item: Category) => settings.language === 'en' ? item.englishName : item.name;

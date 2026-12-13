@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import type { Category, Repeat, Task, TaskFields, TaskRecord, Template } from '../database/schema';
 import { uncategorized } from '../database/categories';
 import { priorities } from '../database/schema';
+import { sameRepeat, scheduleOn } from '../database/repeatSchedule';
 import { saveTask, updateSeries } from '../database/tasks';
 import { calendarDate } from '../utils/dates';
 import { taskNoteFields, taskNoteText } from '../utils/taskNotes';
@@ -21,18 +22,27 @@ export function TaskEditor({ date, today, categories, language, t, record, defin
   const [selectedDate, setDate] = useState(date);
   const initialNote = taskNoteText(initial);
   const [note, setNote] = useState(initialNote);
-  const [repeat, setRepeat] = useState<Repeat>(definition?.repeat ?? { kind: 'once' });
+  const originalRepeat: Repeat = definition ? (seriesOnly ? definition.repeat : scheduleOn(definition, date).repeat) : { kind: 'once' };
+  const [repeat, setRepeat] = useState<Repeat>(originalRepeat);
+  const proposedDate = seriesOnly ? definition?.startDate ?? date : date;
+  const defaultEffectiveDate = proposedDate < today ? today : proposedDate;
+  const [effectiveDate, setEffectiveDate] = useState(defaultEffectiveDate);
   const [series, setSeries] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(Boolean(seriesOnly));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const allowSeries = Boolean(record && record.date === today && definition && !definition.archived);
-  const allowRepeat = seriesOnly || (!record && selectedDate >= today) || (allowSeries && series);
+  const repeating = Boolean(definition && definition.repeat.kind !== 'once');
+  const repeatChanged = Boolean(definition && !sameRepeat(originalRepeat, repeat));
+  const showEffectiveDate = seriesOnly || (repeating && (series || repeatChanged));
+  const changingSchedule = repeatChanged || (showEffectiveDate && effectiveDate !== defaultEffectiveDate);
+  const dateForRule = showEffectiveDate ? effectiveDate : record && selectedDate < today ? today : selectedDate;
+  const addingInPast = !record && !seriesOnly && selectedDate < today;
+  const selectedRepeat: Repeat = addingInPast && repeat.kind !== 'daily' ? { kind: 'once' } : repeat;
   const availableCategories = categories.filter((category) => !category.archived || category.id === (record?.categoryId ?? definition?.categoryId));
   const set = <K extends keyof TaskFields>(key: K, value: TaskFields[K]) => setFields((previous) => ({ ...previous, [key]: value }));
 
   function switchRepeat(kind: Repeat['kind']) {
-    const days = calendarDate(selectedDate);
+    const days = calendarDate(repeating ? effectiveDate : dateForRule);
     if (kind === 'weekly') return setRepeat({ kind, weekdays: [days.getUTCDay()] });
     if (kind === 'monthly') return setRepeat({ kind, dayOfMonth: days.getUTCDate() });
     if (kind === 'interval') return setRepeat({ kind, every: 2 });
@@ -56,9 +66,10 @@ export function TaskEditor({ date, today, categories, language, t, record, defin
       ...(template && { plannedMinutes: template.plannedMinutes }),
     };
     try {
-      if (seriesOnly && definition) await updateSeries(definition.id, changes, repeat, today);
+      if (seriesOnly && definition) await updateSeries(definition.id, changes, repeat, today, changingSchedule ? dateForRule : undefined);
       else await saveTask({
-        ...changes, date: selectedDate, repeat: allowRepeat || record ? repeat : { kind: 'once' }, editSeries: series,
+        ...changes, date: selectedDate, repeat: selectedRepeat, editSeries: series || changingSchedule,
+        effectiveDate: changingSchedule ? dateForRule : undefined,
       }, today, record?.id);
       close(true);
     } catch (error) {
@@ -79,7 +90,8 @@ export function TaskEditor({ date, today, categories, language, t, record, defin
             <option value={record.categoryId}>{language === 'zh' ? record.categoryName : record.categoryEnglishName}</option>}
           {availableCategories.map((category) => <option key={category.id} value={category.id}>{language === 'zh' ? category.name : category.englishName}</option>)}
         </select></label>
-        {!seriesOnly && <label>{t('安排日期', 'Scheduled date')}<input required type="date" value={selectedDate} readOnly={Boolean(record)} onChange={(event) => { if (event.target.value) setDate(event.target.value); }} /></label>}
+        {!seriesOnly && <label>{t('安排日期', 'Scheduled date')}<input required type="date" value={selectedDate}
+          readOnly={repeating || record?.status === 'completed'} onChange={(event) => { if (event.target.value) setDate(event.target.value); }} /></label>}
       </div>
       <details className="advanced" open={showAdvanced} onToggle={(event) => setShowAdvanced(event.currentTarget.open)}>
         <summary>{t('高级设置', 'Advanced options')}<ChevronDown size={16} /></summary>
@@ -95,28 +107,35 @@ export function TaskEditor({ date, today, categories, language, t, record, defin
               <label>{t('截止时间', 'Due time')}<input type="time" value={fields.dueTime ?? ''} onChange={(event) => set('dueTime', event.target.value || undefined)} /></label>
             </div>
           </fieldset>
-          {allowSeries && <label className="check-label"><input type="checkbox" checked={series} onChange={(event) => {
+          {record && repeating && <label className="check-label"><input type="checkbox" checked={series || repeatChanged} disabled={repeatChanged} onChange={(event) => {
             setSeries(event.target.checked);
-            if (!event.target.checked && definition) setRepeat(definition.repeat);
+            if (!event.target.checked) setEffectiveDate(defaultEffectiveDate);
           }} />{t('同时更新后续重复任务', 'Also update future repeats')}</label>}
-          {allowRepeat && <div className="repeat-fields">
-            <label>{t('重复规则', 'Repeat rule')}<select value={repeat.kind} onChange={(event) => switchRepeat(event.target.value as Repeat['kind'])}>
-              {!seriesOnly && !(series && definition?.repeat.kind !== 'once') && <option value="once">{t('不重复', 'Does not repeat')}</option>}
-              <option value="daily">{t('每天', 'Every day')}</option><option value="weekly">{t('每周指定日期', 'Selected weekdays')}</option>
-              <option value="monthly">{t('每月指定日期', 'Selected day of the month')}</option><option value="interval">{t('每隔几天', 'Every few days')}</option>
+          <div className="repeat-fields">
+            <label>{t('重复规则', 'Repeat rule')}<select value={selectedRepeat.kind} onChange={(event) => switchRepeat(event.target.value as Repeat['kind'])}>
+              <option value="once">{t('不重复', 'Does not repeat')}</option>
+              <option value="daily">{t('每天', 'Every day')}</option>
+              {!addingInPast && <><option value="weekly">{t('每周指定日期', 'Selected weekdays')}</option>
+                <option value="monthly">{t('每月指定日期', 'Selected day of the month')}</option><option value="interval">{t('每隔几天', 'Every few days')}</option></>}
             </select></label>
-            {repeat.kind === 'weekly' && <fieldset><legend>{t('执行日', 'Scheduled weekdays')}</legend><div className="weekday-options">
+            {selectedRepeat.kind === 'weekly' && <fieldset><legend>{t('执行日', 'Scheduled weekdays')}</legend><div className="weekday-options">
               {[[1, '一', 'Mon'], [2, '二', 'Tue'], [3, '三', 'Wed'], [4, '四', 'Thu'], [5, '五', 'Fri'], [6, '六', 'Sat'], [0, '日', 'Sun']].map(([day, zh, en]) => {
                 const value = Number(day);
-                return <label className="weekday-option" key={value}><input type="checkbox" checked={repeat.weekdays.includes(value)} onChange={(event) =>
-                  setRepeat({ ...repeat, weekdays: event.target.checked ? [...repeat.weekdays, value] : repeat.weekdays.filter((item) => item !== value) })} />
+                return <label className="weekday-option" key={value}><input type="checkbox" checked={selectedRepeat.weekdays.includes(value)} onChange={(event) =>
+                  setRepeat({ ...selectedRepeat, weekdays: event.target.checked ? [...selectedRepeat.weekdays, value] : selectedRepeat.weekdays.filter((item) => item !== value) })} />
                   <span>{t(String(zh), String(en))}</span></label>;
               })}
             </div></fieldset>}
-            {repeat.kind === 'monthly' && <label>{t('每月第几日', 'Day of the month')}<input type="number" min={1} max={31} required value={repeat.dayOfMonth} onChange={(event) => setRepeat({ ...repeat, dayOfMonth: Number(event.target.value) })} /></label>}
-            {repeat.kind === 'interval' && <label>{t('间隔天数', 'Days between repeats')}<input type="number" min={1} max={365} required value={repeat.every} onChange={(event) => setRepeat({ ...repeat, every: Number(event.target.value) })} /></label>}
-            {repeat.kind !== 'once' && <label>{t('重复结束日期（可选）', 'End date (optional)')}<input type="date" min={selectedDate} value={repeat.until ?? ''} onChange={(event) => setRepeat({ ...repeat, until: event.target.value || undefined })} /></label>}
-          </div>}
+            {selectedRepeat.kind === 'monthly' && <label>{t('每月第几日', 'Day of the month')}<input type="number" min={1} max={31} required value={selectedRepeat.dayOfMonth} onChange={(event) => setRepeat({ ...selectedRepeat, dayOfMonth: Number(event.target.value) })} /></label>}
+            {selectedRepeat.kind === 'interval' && <label>{t('间隔天数', 'Days between repeats')}<input type="number" min={1} max={365} required value={selectedRepeat.every} onChange={(event) => setRepeat({ ...selectedRepeat, every: Number(event.target.value) })} /></label>}
+            {selectedRepeat.kind !== 'once' && <label>{t('重复结束日期（可选）', 'End date (optional)')}<input type="date"
+              min={!definition || changingSchedule ? dateForRule : undefined} value={selectedRepeat.until ?? ''}
+              onChange={(event) => setRepeat({ ...selectedRepeat, until: event.target.value || undefined })} /></label>}
+            {showEffectiveDate && <label>{t('新规则生效日期', 'New rule start date')}<input required type="date" min={today}
+              value={effectiveDate} onChange={(event) => { if (event.target.value) setEffectiveDate(event.target.value); }} /></label>}
+            {changingSchedule && <p className="muted">{t(`新规则从 ${dateForRule} 起生效，之前的安排和已完成记录会保留。`,
+              `The new rule takes effect on ${dateForRule}. Earlier plans and completion records are kept.`)}</p>}
+          </div>
         </div>
       </details>
       {error && <p className="field-error" role="alert">{error}</p>}

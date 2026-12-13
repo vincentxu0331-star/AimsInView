@@ -283,7 +283,7 @@ function Workspace({ settings }: { settings: Settings }) {
       definition={overlay.kind === 'series' ? overlay.task : definition} seriesOnly={overlay.kind === 'series'}
       template={overlay.kind === 'new' ? overlay.template : undefined}
       close={(saved?: boolean) => close(saved)} />}
-    {overlay?.kind === 'actions' && <TaskActionsDialog record={overlay.record} definition={definition} today={today} t={t}
+    {overlay?.kind === 'actions' && <TaskActionsDialog record={overlay.record} today={today} t={t}
       categories={categories} language={settings.language} previous={overlay.previous} next={overlay.next} close={() => close()} edit={definition ? () => setOverlay({ ...overlay, kind: 'edit' }) : undefined} />}
   </div>;
 }

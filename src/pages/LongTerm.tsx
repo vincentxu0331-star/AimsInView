@@ -43,7 +43,7 @@ export function LongTerm({ today, actions, openDay }: {
             </div>
           </li>)}</ul>
       </section>)}
-      <p className="history-note">{t('尚未生成的重复任务会在安排日期到来并打开应用时出现。', 'New occurrences of repeating tasks appear when the app is open on their scheduled date.')}</p>
+      <p className="history-note">{t('要提前查看重复任务，请在「今日任务」中选择日期。', 'To preview repeating tasks, open Today and choose a date.')}</p>
     </section>
   </div>;
 }

@@ -32,8 +32,9 @@ export const taskFields = z.object({
   plannedMinutes: minutes.optional(), dueDate: day.optional(),
   dueTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
 });
-export const taskSchema = entity.extend(taskFields.shape).extend({
-  startDate: day, repeat: repeatSchema, archived: z.boolean(),
+const taskSchedule = z.object({ startDate: day, repeat: repeatSchema });
+export const taskSchema = entity.extend(taskFields.shape).extend(taskSchedule.shape).extend({
+  archived: z.boolean(), previousSchedules: z.array(taskSchedule).optional(),
 });
 export const recordSchema = entity.extend(taskFields.shape).extend({
   taskId: key, date: day, categoryName: title, categoryEnglishName: title, categoryColor: color,
@@ -70,6 +71,7 @@ export const backupSchema = z.object({
 
 export type Category = z.infer<typeof categorySchema>;
 export type Task = z.infer<typeof taskSchema>;
+export type TaskSchedule = z.infer<typeof taskSchedule>;
 export type TaskFields = z.infer<typeof taskFields>;
 export type TaskRecord = z.infer<typeof recordSchema>;
 export type Repeat = z.infer<typeof repeatSchema>;

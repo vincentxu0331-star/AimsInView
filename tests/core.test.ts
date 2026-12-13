@@ -1,11 +1,11 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { uncategorized } from '../src/database/categories';
 import { defaultTemplates } from '../src/database/defaults';
-import { db, resetData } from '../src/database/db';
+import { db, recordId, resetData } from '../src/database/db';
 import { exportBackup, restoreBackup, validateBackup } from '../src/database/backup';
 import { previewBackupFile, restoreBackupFile } from '../src/database/backupFile';
-import { categoryImpact, changeStatus, deleteCategory, generateDay, moveRecord, moveToCategory, postpone, removeRecord, saveTask, saveTemplate, type TaskInput } from '../src/database/tasks';
+import { categoryImpact, changeStatus, repeatOccurrencesOn, deleteCategory, deleteRepeatSeries, findRepeatingSeries, generateDay, moveRecord, moveToCategory, postpone, removeRecord, saveTask, saveTemplate, updateSeries, type TaskInput } from '../src/database/tasks';
 import { addDays, isDay, localDay, weekStart } from '../src/utils/dates';
 import { averageRate, isScheduled, progress, streak } from '../src/utils/progress';
 import { activityDays, activityStart } from '../src/utils/activity';
@@ -98,6 +98,111 @@ describe('Calendar and progress', () => {
 });
 
 describe('Records and backups', () => {
+  it('previews rules on both sides of the once index key without walking one-off history', async () => {
+    const daily = await saveTask({ ...input, title: 'Daily' }, today);
+    const weekly = await saveTask({ ...input, title: 'Weekly', repeat: { kind: 'weekly', weekdays: [1] } }, today);
+    const task = await db.tasks.get(daily);
+    await db.tasks.bulkAdd(Array.from({ length: 100 }, (_, index) => ({
+      ...task!, id: `once-${index}`, repeat: { kind: 'once' as const },
+    })));
+    const advance = vi.spyOn(IDBCursor.prototype, 'continue');
+    try {
+      expect((await repeatOccurrencesOn(second, [])).map((record) => record.taskId)).toEqual([daily, weekly]);
+      expect(advance.mock.calls.length).toBeLessThan(100);
+    } finally {
+      advance.mockRestore();
+    }
+  });
+
+  it('computes unrecorded daily occurrences without backfilling and saves completion once per date', async () => {
+    const id = await saveTask({ ...input, title: 'Study', repeat: { kind: 'daily', until: third } }, today);
+    await saveTask({ ...input, title: 'Once', repeat: { kind: 'once' } }, today);
+    const tomorrow = recordId(id, second);
+    const finalDay = recordId(id, third);
+
+    expect(await repeatOccurrencesOn(addDays(today, -1), [])).toEqual([]);
+    expect(await repeatOccurrencesOn(addDays(third, 1), [])).toEqual([]);
+    expect(await repeatOccurrencesOn(today, await db.records.toArray())).toEqual([]);
+    for (const date of [second, third, second]) {
+      expect(await repeatOccurrencesOn(date, [])).toMatchObject([{ id: recordId(id, date), status: 'pending' }]);
+    }
+    expect(await db.records.count()).toBe(2);
+    expect(await db.days.toCollection().primaryKeys()).toEqual([today]);
+
+    await Promise.all([changeStatus(tomorrow, 'completed'), changeStatus(tomorrow, 'completed')]);
+    expect(await db.records.count()).toBe(3);
+    await generateDay(second);
+    expect(await db.records.count()).toBe(3);
+    expect(await repeatOccurrencesOn(second, await db.records.where('date').equals(second).toArray())).toEqual([]);
+    expect(await repeatOccurrencesOn(third, [])).toMatchObject([{ id: finalDay, status: 'pending' }]);
+    expect(await db.records.get(recordId(id, today))).toMatchObject({ status: 'pending' });
+
+    const backup = await exportBackup();
+    await restoreBackup(backup);
+    expect(await db.tasks.get(id)).toMatchObject({ repeat: { kind: 'daily', until: third } });
+    expect(await db.records.get(tomorrow)).toMatchObject({ status: 'completed' });
+    expect(await db.records.get(finalDay)).toBeUndefined();
+  });
+
+  it('supports the existing task actions on unrecorded daily occurrences', async () => {
+    const id = await saveTask({ ...input, title: 'Daily', categoryId: uncategorized.id }, today);
+    const other = await saveTask({ ...input, title: 'One-off', date: second, repeat: { kind: 'once' } }, today);
+    const first = recordId(id, second);
+    const secondRecord = recordId(id, third);
+    await moveRecord(first, recordId(other, second));
+    expect(await db.records.get(first)).toBeDefined();
+    await moveToCategory(secondRecord, 'technical', third);
+    expect(await db.records.get(secondRecord)).toMatchObject({ categoryId: 'technical' });
+    await saveTask({ ...input, title: 'Edited instance', date: third, categoryId: 'technical' }, today, secondRecord);
+    expect(await db.tasks.get(id)).toMatchObject({ title: 'Daily', categoryId: uncategorized.id });
+    expect(await db.records.get(secondRecord)).toMatchObject({ title: 'Edited instance' });
+
+    const fourth = addDays(today, 3);
+    const fifth = addDays(today, 4);
+    await postpone(recordId(id, fourth), fifth, today);
+    expect(await db.records.get(recordId(id, fourth))).toMatchObject({ status: 'deferred' });
+    expect(await repeatOccurrencesOn(fifth, await db.records.where('date').equals(fifth).toArray()))
+      .toMatchObject([{ id: recordId(id, fifth), status: 'pending' }]);
+    await removeRecord(recordId(id, fifth), false);
+    expect(await repeatOccurrencesOn(fifth, await db.records.where('date').equals(fifth).toArray())).toEqual([]);
+    expect(await db.records.get(recordId(id, fifth))).toMatchObject({ status: 'removed' });
+    expect(validateBackup(await exportBackup()).deferrals).toHaveLength(1);
+  });
+
+  it('starts a backdated daily series without filling the dates in between', async () => {
+    const start = addDays(today, -3);
+    const id = await saveTask({ ...input, title: 'Started earlier', date: start }, today);
+    expect(await db.records.orderBy('date').toArray()).toMatchObject([{ id: recordId(id, start) }, { id: recordId(id, today) }]);
+    expect(await repeatOccurrencesOn(addDays(start, 1), [])).toMatchObject([{ taskId: id, status: 'pending' }]);
+  });
+
+  it('previews existing non-daily rules without filling the calendar or changing past completions', async () => {
+    const interval = await saveTask({ ...input, title: 'Interval', date: '2026-12-30', repeat: { kind: 'interval', every: 2 } }, today);
+    const weekly = await saveTask({ ...input, title: 'Weekdays', date: '2026-12-30', repeat: { kind: 'weekly', weekdays: [1, 3], until: '2027-01-06' } }, today);
+    const monthly = await saveTask({ ...input, title: 'Monthly 31st', date: '2027-01-31', repeat: { kind: 'monthly', dayOfMonth: 31 } }, today);
+    const leap = await saveTask({ ...input, title: 'Monthly 29th', date: '2027-01-29', repeat: { kind: 'monthly', dayOfMonth: 29 } }, today);
+    const previewIds = async (date: string) => (await repeatOccurrencesOn(date, await db.records.where('date').equals(date).toArray()))
+      .map((record) => record.taskId);
+
+    expect(await previewIds('2026-12-29')).toEqual([]);
+    expect(await previewIds('2026-12-31')).toEqual([]);
+    expect(await previewIds('2027-01-01')).toEqual([interval]);
+    expect(await previewIds('2027-01-06')).toEqual([weekly]);
+    expect(await previewIds('2027-01-13')).toEqual([interval]);
+    const february = await previewIds('2027-02-28');
+    expect(february).not.toContain(monthly);
+    expect(february).not.toContain(leap);
+    expect(await previewIds('2027-03-31')).toContain(monthly);
+    expect(await previewIds('2028-02-29')).toContain(leap);
+    expect(await db.records.count()).toBe(4);
+
+    await changeStatus(recordId(interval, '2027-01-01'), 'completed');
+    await generateDay('2027-01-01');
+    expect(await db.records.where('date').equals('2027-01-01').toArray()).toMatchObject([{ taskId: interval, status: 'completed' }]);
+    expect(await previewIds('2027-01-03')).toEqual([interval]);
+    expect(await previewIds('2027-01-01')).toEqual([]);
+  });
+
   it('generates one record per task and date across concurrent opens', async () => {
     await saveTask({ ...input, title: 'Study' }, today);
     await Promise.all([generateDay(today), generateDay(second), generateDay(second), generateDay(second)]);
@@ -107,6 +212,31 @@ describe('Records and backups', () => {
     expect((await db.records.get(records[1].id))?.status).toBe('pending');
     await changeStatus(records[0].id, 'pending');
     expect((await db.records.get(records[0].id))?.completedAt).toBeUndefined();
+  });
+
+  it('deletes the selected series and its postponement chain by ID', async () => {
+    const id = await saveTask({ ...input, title: 'Reading' }, today);
+    const independent = await saveTask({ ...input, title: 'Reading' }, today);
+    const once = await saveTask({ ...input, title: 'Reading', repeat: { kind: 'once' } }, today);
+    await changeStatus(recordId(id, today), 'completed');
+    await removeRecord(recordId(id, second), false);
+    const postponed = addDays(third, 1);
+    await postpone(recordId(id, third), postponed, today);
+    const firstLink = await db.deferrals.where('fromRecordId').equals(recordId(id, third)).first();
+    await postpone(firstLink!.toRecordId, addDays(postponed, 1), today);
+    const lastLink = await db.deferrals.where('fromRecordId').equals(firstLink!.toRecordId).first();
+    const last = (await db.records.get(lastLink!.toRecordId))!;
+    expect((await findRepeatingSeries(last))?.id).toBe(id);
+    await expect(deleteRepeatSeries(recordId(once, today))).rejects.toThrow('MISSING');
+    await deleteRepeatSeries(last.id);
+
+    const backup = validateBackup(await exportBackup());
+    expect(new Set(backup.tasks.map((task) => task.id))).toEqual(new Set([independent, once]));
+    expect(new Set(backup.records.map((record) => record.taskId))).toEqual(new Set([independent, once]));
+    expect(backup.deferrals).toHaveLength(0);
+    await restoreBackup(backup);
+    await generateDay(second);
+    expect(await db.records.where('date').equals(second).toArray()).toMatchObject([{ taskId: independent }]);
   });
 
   it('preserves past snapshots after editing and archiving the series', async () => {
@@ -123,6 +253,59 @@ describe('Records and backups', () => {
     expect(await db.records.get(first.id)).toMatchObject({ title: 'Original', status: 'completed' });
     expect(await db.records.get(record.id)).toMatchObject({ status: 'removed' });
     expect(await db.records.where('date').equals(third).count()).toBe(0);
+  });
+
+  it('changes a repeat interval from a chosen date and keeps prior plans and completion records', async () => {
+    const firstRule = { kind: 'interval', every: 2 } as const;
+    const firstChange = '2026-12-10';
+    const stop = '2026-12-13';
+    const id = await saveTask({ ...input, title: 'Study', repeat: firstRule }, today);
+    await changeStatus(recordId(id, today), 'completed');
+    await changeStatus(recordId(id, '2026-12-12'), 'completed');
+    const starting = await db.records.get(recordId(id, today));
+    await saveTask({ ...input, title: 'Study', repeat: { kind: 'interval', every: 3 }, editSeries: true, effectiveDate: firstChange }, today, recordId(id, today));
+    expect(await repeatOccurrencesOn(third, [])).toMatchObject([{ taskId: id }]);
+    expect(await repeatOccurrencesOn('2026-12-09', [])).toEqual([]);
+    expect(await repeatOccurrencesOn('2026-12-11', [])).toEqual([]);
+    expect(await db.records.get(recordId(id, '2026-12-12'))).toMatchObject({ status: 'completed' });
+    const backup = validateBackup(await exportBackup());
+    await restoreBackup(backup);
+    expect(await repeatOccurrencesOn(third, [])).toMatchObject([{ taskId: id }]);
+    expect(await repeatOccurrencesOn(stop, [])).toMatchObject([{ taskId: id }]);
+
+    await changeStatus(recordId(id, stop), 'completed');
+    const completed = await db.records.get(recordId(id, stop));
+    const fields = { ...input, title: 'Study' };
+    await updateSeries(id, fields, { kind: 'once' }, today, stop);
+    await updateSeries(id, fields, { kind: 'once' }, today, stop);
+    const singles = await db.records.where('date').equals(stop).toArray();
+    expect(singles).toHaveLength(1);
+    expect(singles[0]).toMatchObject({ status: 'completed', completedAt: completed?.completedAt });
+    expect(await db.tasks.get(singles[0].taskId)).toMatchObject({ repeat: { kind: 'once' }, startDate: stop });
+    expect(await repeatOccurrencesOn('2026-12-16', [])).toEqual([]);
+    expect(await repeatOccurrencesOn(third, [])).toMatchObject([{ taskId: id }]);
+    expect(await db.records.get(recordId(id, today))).toMatchObject({ date: today, status: 'completed', completedAt: starting?.completedAt });
+  });
+
+  it('moves a one-off task by date while retaining its postponement link', async () => {
+    const id = await saveTask({ ...input, title: 'Once', repeat: { kind: 'once' } }, today);
+    await postpone(recordId(id, today), second, today);
+    const [link] = await db.deferrals.toArray();
+    const moved = await saveTask({ ...input, title: 'Once', date: third, repeat: { kind: 'once' } }, today, link.toRecordId);
+    const backup = validateBackup(await exportBackup());
+    expect(backup.deferrals).toMatchObject([{ id: link.id, toRecordId: recordId(moved, third) }]);
+    expect(await db.records.get(link.toRecordId)).toBeUndefined();
+    expect(await db.tasks.get(moved)).toMatchObject({ startDate: third });
+    await changeStatus(recordId(moved, third), 'completed');
+    await expect(saveTask({ ...input, title: 'Once', date: second, repeat: { kind: 'once' } }, today, recordId(moved, third)))
+      .rejects.toThrow('INVALID_DATES');
+  });
+
+  it('reuses the latest saved one-off notes when converting to a repeat', async () => {
+    const id = await saveTask({ ...input, title: 'Study', repeat: { kind: 'once' } }, today);
+    await saveTask({ ...input, title: 'Study', repeat: { kind: 'once' }, notes: 'Latest note' }, today, recordId(id, today));
+    await saveTask({ title: 'Study', date: today, categoryId: input.categoryId, priority: input.priority, repeat: { kind: 'daily' }, editSeries: true }, today, recordId(id, today));
+    expect(await repeatOccurrencesOn(second, [])).toMatchObject([{ taskId: id, notes: 'Latest note' }]);
   });
 
   it('keeps the postponement chain separate from occurrences and unchanged after invalid import', async () => {
@@ -166,7 +349,7 @@ describe('Records and backups', () => {
 it('aligns activity weeks with the preference and separates actual zero, empty and future dates across months', async () => {
   const december = '2026-12-02';
   for (const [date, title] of [['2026-11-30', 'Open'], ['2026-12-01', 'Skipped'], [december, 'Done'], [december, 'Still open']]) {
-    await saveTask({ ...input, date, title }, december);
+    await saveTask({ ...input, date, title, repeat: { kind: 'once' } }, december);
   }
   const records = await db.records.toArray();
   await changeStatus(records.find(({ title }) => title === 'Done')!.id, 'completed');

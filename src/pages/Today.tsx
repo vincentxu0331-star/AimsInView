@@ -5,7 +5,7 @@ import { QuickNotes } from '../components/QuickNotes';
 import { CategoryEditor } from '../components/CategoryEditor';
 import { uncategorized } from '../database/categories';
 import { db } from '../database/db';
-import { moveToCategory } from '../database/tasks';
+import { moveToCategory, repeatOccurrencesOn } from '../database/tasks';
 import type { Category, Settings, TaskRecord } from '../database/schema';
 import { addDays, formatDay, isDay } from '../utils/dates';
 import { progress, validTask } from '../utils/progress';
@@ -20,15 +20,20 @@ export function Today({ today, date, setDate, categories, settings, actions, onA
   const [addingCategory, setAddingCategory] = useState(false);
   const [filter, setFilter] = useState<'all' | 'completed' | 'open'>('all');
   const [sort, setSort] = useState('category');
-  const selected = useLiveQuery(() => db.transaction('r', [db.records, db.deferrals], async () => {
+  useEffect(() => { setFilter('all'); }, [date]);
+  const selected = useLiveQuery(() => db.transaction('r', [db.records, db.deferrals, db.tasks, db.categories], async () => {
     const records = await db.records.where('date').equals(date).toArray();
-    const links = await db.deferrals.where('fromRecordId').anyOf(records.filter((record) => record.status === 'deferred').map((record) => record.id)).toArray();
+    const [links, repeats] = await Promise.all([
+      db.deferrals.where('fromRecordId').anyOf(records.filter((record) => record.status === 'deferred').map((record) => record.id)).toArray(),
+      repeatOccurrencesOn(date, records),
+    ]);
     const destinations = await db.records.bulkGet(links.map((link) => link.toRecordId));
-    return { date, records, deferred: new Map(links.map((link, index) => [link.fromRecordId, destinations[index]?.date])) };
+    return { date, records, repeats, deferred: new Map(links.map((link, index) => [link.fromRecordId, destinations[index]?.date])) };
   }), [date]);
   const data = selected?.date === date ? selected : undefined;
   useEffect(() => { if (data) reconcile(data.records); }, [data, reconcile]);
-  const records = withPending(data?.records ?? [], actions.pending);
+  const records = withPending(data ? [...data.records, ...data.repeats] : [], actions.pending);
+  const unsavedIds = new Set(data?.repeats.map((record) => record.id));
   const groups = new Map([uncategorized, ...categories].map((category) => [category.id, category]));
   for (const record of records) {
     if (!groups.has(record.categoryId)) groups.set(record.categoryId, {
@@ -52,7 +57,7 @@ export function Today({ today, date, setDate, categories, settings, actions, onA
   const updated = new Intl.DateTimeFormat(language === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: settings.zone });
   const detailFor = (record: TaskRecord) => {
     const destination = data?.deferred.get(record.id);
-    if (date >= today && !destination && record.status !== 'removed') return undefined;
+    if ((date >= today && !destination && record.status !== 'removed') || unsavedIds.has(record.id)) return undefined;
     return <div className="task-meta history-detail">
       {date < today || record.status === 'removed' ? <span>{t('修改于', 'Updated')} {updated.format(new Date(record.updatedAt))}</span> : null}
       {destination && <button className="text-button" onClick={() => setDate(destination)}><CalendarClock size={14} />{t('延期至', 'Moved to')} {destination}</button>}
@@ -106,7 +111,6 @@ export function Today({ today, date, setDate, categories, settings, actions, onA
         <summary>{t('已移除任务', 'Removed tasks')} ({removed.length})</summary>
         <ul className="task-list">{removed.map((record) => <TaskRow key={record.id} record={record} actions={actions} today={today} detail={detailFor(record)} />)}</ul>
       </details>}
-      {date > today && <p className="history-note">{t('尚未生成的重复任务会在安排日期到来并打开应用时生成。', 'New occurrences of repeating tasks are generated when the app is open on their scheduled date.')}</p>}
       {addingCategory && <CategoryEditor t={t} close={() => setAddingCategory(false)} />}
     </section>
   </div>;

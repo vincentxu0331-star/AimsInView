@@ -38,7 +38,10 @@ test('creates and toggles tasks, updates categories, persists after reload and r
   await go(page, '今日任务');
   await check.uncheck();
   await expect(page.getByRole('progressbar', { name: '今日完成率' })).toHaveAttribute('aria-valuenow', '0');
+  await expect(check).toBeEnabled();
   await check.check();
+  await expect(check).toBeChecked();
+  await expect(check).toBeEnabled();
   await page.getByRole('checkbox', { name: /练习 Python/ }).check();
   await expect(page.getByText('All tasks completed.')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /练习 Python/ })).toBeEnabled();
@@ -57,8 +60,8 @@ test('handles midnight, edits a series, distinguishes skip and postponement, and
   await addTask(page, '重复阅读', { daily: true });
   await page.getByRole('checkbox', { name: /重复阅读/ }).check();
   await page.getByLabel('选择日期').fill('2026-12-07');
-  await expect(page.getByText('暂无任务', { exact: true })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /重复阅读/ })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: /重复阅读/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /重复阅读/ })).not.toBeChecked();
   await page.getByRole('button', { name: '回到今天' }).click();
   await page.clock.setFixedTime(new Date('2026-12-07T00:01:00Z'));
   await page.evaluate(() => dispatchEvent(new Event('focus')));
@@ -84,7 +87,7 @@ test('handles midnight, edits a series, distinguishes skip and postponement, and
 
   await expect(page.getByText('已延期', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /延期至 2026-12-08/ }).click();
-  await expect(page.getByRole('checkbox', { name: /重复阅读新版/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /重复阅读新版/ })).toHaveCount(2);
   await page.getByLabel('选择日期').fill('2026-12-06');
   await expect(page.getByRole('checkbox', { name: '重复阅读 · 取消完成' })).toBeChecked();
   await page.clock.setFixedTime(new Date('2026-12-08T01:00:00Z'));
@@ -93,7 +96,7 @@ test('handles midnight, edits a series, distinguishes skip and postponement, and
   await expect(page.getByRole('checkbox', { name: /重复阅读新版/ })).toHaveCount(2);
   await page.getByRole('button', { name: '重复阅读新版 的操作' }).last().click();
   await dialog.getByRole('button', { name: '移除任务' }).click();
-  await dialog.getByRole('button', { name: '确认' }).click();
+  await dialog.getByRole('button', { name: '仅删除当天' }).click();
   await expect(page.getByRole('checkbox', { name: /重复阅读新版/ })).toHaveCount(1);
 });
 
@@ -582,6 +585,279 @@ test('uses one day view for editing past and future tasks and jumps from the lon
     await expect(page.getByText('跨日期保留的笔记', { exact: true })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally { await context.close(); }
+});
+
+test('shows newly scheduled tasks on their selected dates after browsing completed tasks', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, timezoneId: 'America/Los_Angeles' });
+  const now = new Date('2026-12-12T00:15:00Z');
+  try {
+    const page = await context.newPage();
+    await page.clock.setFixedTime(now);
+    await page.goto('/#today');
+    const date = page.getByLabel('选择日期');
+    const row = (title: string) => page.getByRole('checkbox', { name: new RegExp(title) });
+    const filter = page.locator('.segmented');
+    await expect(date).toHaveValue('2026-12-12');
+    await addTask(page, '原有任务');
+    await row('原有任务').check();
+    await filter.getByRole('button', { name: '已完成', exact: true }).click();
+
+    await addTask(page, '明日任务', { date: '2026-12-13' });
+    await expect(date).toHaveValue('2026-12-12');
+    await expect(row('原有任务')).toBeChecked();
+    await filter.getByRole('button', { name: '全部', exact: true }).click();
+    await expect(row('明日任务')).toHaveCount(0);
+    await filter.getByRole('button', { name: '已完成', exact: true }).click();
+    await page.getByRole('button', { name: '后一天' }).click();
+    await expect(date).toHaveValue('2026-12-13');
+    await expect(row('明日任务')).toBeVisible();
+    await expect(row('明日任务')).not.toBeChecked();
+
+    await addTask(page, '跨年任务', { date: '2027-01-01' });
+    await date.fill('2027-01-01');
+    await expect(row('跨年任务')).toBeVisible();
+    await addTask(page, '跨月任务', { date: '2027-02-01' });
+    await date.fill('2027-02-01');
+    await expect(row('跨月任务')).toBeVisible();
+    await addTask(page, '远期任务', { date: '2030-07-04' });
+    await date.fill('2030-07-04');
+    await expect(row('远期任务')).toBeVisible();
+    await page.reload();
+    await expect(row('远期任务')).toBeVisible();
+    await page.close();
+
+    const reopened = await context.newPage();
+    await reopened.clock.setFixedTime(now);
+    await reopened.goto('/#today?date=2026-12-13');
+    await expect(reopened.getByRole('checkbox', { name: /明日任务/ })).toBeVisible();
+    await reopened.getByRole('button', { name: '回到今天' }).click();
+    await expect(reopened.getByRole('checkbox', { name: /原有任务/ })).toBeChecked();
+    await expect(reopened.getByRole('checkbox', { name: /明日任务/ })).toHaveCount(0);
+  } finally { await context.close(); }
+});
+
+test('previews daily repeats across dates and persists each completion independently', async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date('2026-12-02T12:00:00Z'));
+  await page.goto('/#today');
+  await addTask(page, '阅读30分钟', { daily: true });
+  const date = page.getByLabel('选择日期');
+  const task = page.getByRole('checkbox', { name: /阅读30分钟/ });
+  await task.check();
+  await expect(task).toBeChecked();
+  await date.fill('2026-12-01');
+  await expect(page.getByText('暂无任务', { exact: true })).toBeVisible();
+  await expect(task).toHaveCount(0);
+  await date.fill('2026-12-03');
+  await expect(task).toBeVisible();
+  await expect(task).not.toBeChecked();
+  await task.check();
+  await expect(task).toBeEnabled();
+  await date.fill('2027-01-01');
+  await expect(task).toBeVisible();
+  await expect(task).not.toBeChecked();
+  await date.fill('2026-12-04');
+  await expect(task).toBeVisible();
+  await expect(task).not.toBeChecked();
+  await page.close();
+
+  const reopened = await context.newPage();
+  await reopened.clock.setFixedTime(new Date('2026-12-05T12:00:00Z'));
+  await reopened.goto('/#today?date=2026-12-03');
+  const saved = reopened.getByRole('checkbox', { name: /阅读30分钟/ });
+  await expect(saved).toBeChecked();
+  await reopened.getByLabel('选择日期').fill('2026-12-04');
+  await expect(saved).toBeVisible();
+  await expect(saved).not.toBeChecked();
+  await reopened.getByLabel('选择日期').fill('2026-12-02');
+  await expect(saved).toBeChecked();
+  await addTask(reopened, '补录每日任务', { daily: true, date: '2026-12-03' });
+  await reopened.getByLabel('选择日期').fill('2026-12-04');
+  await expect(reopened.getByRole('checkbox', { name: /补录每日任务/ })).toBeVisible();
+});
+
+test('previews existing interval and weekday rules across month and year boundaries', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-28T12:00:00Z'));
+  await page.goto('/#today');
+  const date = page.getByLabel('选择日期');
+  const addRule = async (title: string, option: 'interval' | 'weekly', start: string) => {
+    await page.getByRole('button', { name: '添加任务', exact: true }).first().click();
+    const editor = page.getByRole('dialog');
+    await editor.getByLabel('任务名称').fill(title);
+    await editor.getByLabel('安排日期').fill(start);
+    await editor.getByText('高级设置').click();
+    await editor.getByLabel('重复规则').selectOption(option);
+    if (option === 'interval') await editor.getByLabel('间隔天数').fill('2');
+    await editor.getByRole('button', { name: '添加任务', exact: true }).click();
+    await expect(editor).toBeHidden();
+  };
+  await addRule('隔天练习', 'interval', '2026-12-30');
+  await addRule('每周复盘', 'weekly', '2026-12-30');
+  const interval = page.getByRole('checkbox', { name: /隔天练习/ });
+  const weekly = page.getByRole('checkbox', { name: /每周复盘/ });
+  await date.fill('2026-12-30');
+  await expect(interval).toBeVisible();
+  await expect(weekly).toBeVisible();
+  await date.fill('2026-12-31');
+  await expect(page.getByText('暂无任务', { exact: true })).toBeVisible();
+  await expect(interval).toHaveCount(0);
+  await expect(weekly).toHaveCount(0);
+  await date.fill('2027-01-01');
+  await expect(interval).toBeVisible();
+  await interval.check();
+  await expect(interval).toBeEnabled();
+  await expect(weekly).toHaveCount(0);
+  await date.fill('2027-01-03');
+  await expect(interval).toBeVisible();
+  await expect(interval).not.toBeChecked();
+  await date.fill('2027-01-06');
+  await expect(weekly).toBeVisible();
+  await expect(interval).toHaveCount(0);
+  await page.reload();
+  await expect(weekly).toBeVisible();
+});
+
+test('cancels, deletes one date, and permanently deletes a repeat series', async ({ page, context }) => {
+  const clock = new Date('2026-12-12T12:00:00Z');
+  await page.clock.setFixedTime(clock);
+  await page.goto('/#today');
+  await addTask(page, '每日阅读', { daily: true });
+  await addTask(page, '普通任务');
+  const date = page.getByLabel('选择日期');
+  const repeated = page.getByRole('checkbox', { name: /每日阅读/ });
+  const ordinary = page.getByRole('checkbox', { name: /普通任务/ });
+  await repeated.check();
+  await expect(repeated).toBeEnabled();
+
+  const dialog = page.getByRole('dialog');
+  const remove = async (title: string) => {
+    await page.getByRole('button', { name: `${title} 的操作` }).click();
+    await dialog.getByRole('button', { name: '移除任务' }).click();
+  };
+  await date.fill('2026-12-13');
+  await remove('每日阅读');
+  await expect(dialog.getByText(/2026-12-13/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '仅删除当天', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '删除全部', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(repeated).toBeVisible();
+  await remove('每日阅读');
+  await dialog.getByRole('button', { name: '仅删除当天', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(repeated).toHaveCount(0);
+  await page.reload();
+  await expect(date).toHaveValue('2026-12-13');
+  await expect(repeated).toHaveCount(0);
+  await date.fill('2026-12-12');
+  await expect(repeated).toBeChecked();
+  await date.fill('2026-12-14');
+  await expect(repeated).toBeVisible();
+
+  await remove('每日阅读');
+  await expect(dialog.getByText(/永久删除.*已完成/)).toBeVisible();
+  await dialog.getByRole('button', { name: '删除全部', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(repeated).toHaveCount(0);
+  await date.fill('2026-12-12');
+  await expect(ordinary).toBeVisible();
+  await expect(repeated).toHaveCount(0);
+
+  await remove('普通任务');
+  await expect(dialog.getByRole('button', { name: '删除全部', exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: '确认', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(ordinary).toHaveCount(0);
+  await page.close();
+  const reopened = await context.newPage();
+  await reopened.clock.setFixedTime(clock);
+  await reopened.goto('/#today?date=2030-01-01');
+  await expect(reopened.getByText('暂无任务', { exact: true })).toBeVisible();
+  await expect(reopened.getByRole('checkbox', { name: /每日阅读/ })).toHaveCount(0);
+});
+
+test('edits one-off and repeating tasks using the same advanced options without losing history', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+  await page.goto('/#today');
+  const title = '编辑重复验证';
+  const date = page.getByLabel('选择日期');
+  const task = page.getByRole('checkbox', { name: new RegExp(title) });
+  const editor = page.getByRole('dialog');
+  const rule = editor.getByLabel('重复规则');
+  const edit = async () => {
+    await page.getByRole('button', { name: `${title} 的操作` }).click();
+    await editor.getByRole('button', { name: '编辑任务', exact: true }).click();
+    await editor.getByText('高级设置').click();
+  };
+  const save = async () => {
+    await editor.getByRole('button', { name: '保存修改' }).click();
+    await expect(editor).toBeHidden();
+  };
+  await addTask(page, title);
+  await edit();
+  await expect(rule).toHaveValue('once');
+  await editor.getByLabel('安排日期').fill('2026-12-13');
+  await save();
+  await expect(task).toHaveCount(0);
+  await date.fill('2026-12-13');
+  await expect(task).toBeVisible();
+  await edit();
+  await rule.selectOption('daily');
+  await save();
+  await task.check();
+  await expect(task).toBeEnabled();
+  await date.fill('2026-12-14');
+  await edit();
+  await expect(rule).toHaveValue('daily');
+  await rule.selectOption('weekly');
+  await save();
+  await date.fill('2026-12-15');
+  await expect(page.getByText('暂无任务', { exact: true })).toBeVisible();
+  await expect(task).toHaveCount(0);
+  await date.fill('2026-12-21');
+  await expect(task).toBeVisible();
+  await edit();
+  await expect(rule).toHaveValue('weekly');
+  await rule.selectOption('once');
+  await save();
+  await expect(task).toHaveCount(1);
+  await edit();
+  await expect(rule).toHaveValue('once');
+  await editor.getByRole('button', { name: '取消', exact: true }).click();
+  await date.fill('2026-12-28');
+  await expect(page.getByText('暂无任务', { exact: true })).toBeVisible();
+  await expect(task).toHaveCount(0);
+  await date.fill('2026-12-14');
+  await expect(task).toBeVisible();
+  await date.fill('2026-12-13');
+  await page.reload();
+  await expect(task).toBeChecked();
+});
+
+test('changing a rule from a past task keeps its old plan and starts the new rule today', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+  await page.goto('/#today');
+  await addTask(page, '历史重复验证', { daily: true, date: '2026-12-10' });
+  const date = page.getByLabel('选择日期');
+  const task = page.getByRole('checkbox', { name: /历史重复验证/ });
+  const dialog = page.getByRole('dialog');
+  await date.fill('2026-12-10');
+  await task.check();
+  await expect(task).toBeEnabled();
+  await page.getByRole('button', { name: '历史重复验证 的操作' }).click();
+  await dialog.getByRole('button', { name: '编辑任务', exact: true }).click();
+  await dialog.getByText('高级设置').click();
+  await dialog.getByLabel('重复规则').selectOption('weekly');
+  await expect(dialog.getByLabel('新规则生效日期')).toHaveValue('2026-12-12');
+  await expect(dialog.getByLabel('新规则生效日期')).toHaveAttribute('min', '2026-12-12');
+  await dialog.getByRole('button', { name: '保存修改' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(task).toBeChecked();
+  await date.fill('2026-12-11');
+  await expect(task).toBeVisible();
+  await date.fill('2026-12-13');
+  await expect(page.getByText('暂无任务', { exact: true })).toBeVisible();
+  await expect(task).toHaveCount(0);
+  await date.fill('2026-12-19');
+  await expect(task).toBeVisible();
 });
 
 test('settings sections fold independently and retain their controls', async ({ page }) => {
