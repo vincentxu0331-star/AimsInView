@@ -2,20 +2,13 @@
 
 一个本地优先的个人成长 PWA。它提供总览、可切换日期的今日任务、长期任务和设置。首次打开时有七个可选成长分类，任务模板列表默认为空。
 
-## 在 Mac 上启动
+## 在线体验
 
-打开「终端」，进入项目目录。当前已使用 Node.js 22.18 验证。请使用 Node.js 22.12 或更新版本。
+**[打开 AimsInView](https://personal-growth-vx.pages.dev/)**
 
-```bash
-cd "/Users/vincentxu/Documents/ChatGPT/界面"
-npm ci
-npm run build
-npm run preview
-```
+使用 Mac、iPad 或 iPhone 的浏览器即可打开。任务和笔记默认保存在当前浏览器中。想把应用装到程序坞或主屏幕，可按下面的步骤操作。
 
-在 Chrome 或 Safari 打开 [http://localhost:4173](http://localhost:4173/)。日常重启本地服务器只需在该目录执行 `npm run preview`。改动代码后重新运行 `npm run build`。终端按 `Control + C` 可停止服务。首次成功加载生产版后，Service Worker 会缓存应用文件，缓存保留时可以离线启动。
-
-开发时可用 `npm run dev` 并打开 [http://localhost:5173](http://localhost:5173/)。5173 和 4173 属于不同的站点来源，分别存储数据。带实际记录的日常工作建议固定使用同一个地址、端口和浏览器配置。
+遇到问题或有功能建议，可以在 [GitHub Issues](https://github.com/vincentxu0331-star/AimsInView/issues) 提交反馈。
 
 ## 安装到 Mac、iPad 和 iPhone
 
@@ -28,7 +21,7 @@ npm run preview
 
 安装说明参考 [Mac Safari](https://support.apple.com/en-ca/104996)、[Mac Chrome](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DDesktop&hl=en-global)、[iPad Safari](https://support.apple.com/en-gb/guide/ipad/ipad8f1f7a29/27/ipados/27) 和 [iPhone Safari](https://support.apple.com/en-ie/guide/iphone/iphea86e5236/27/ios/27)。
 
-手机和平板上的 `localhost` 指向设备自身。首次打开和安装后，应在目标浏览器或已安装的应用里在线加载一次。正式开始记数据前，先在最终使用的入口中创建一条临时任务，刷新并确认能保留。Safari 的独立网页 App 可能使用单独的存储空间，可用备份迁移浏览器中的旧数据。[Safari 网页 App 存储](https://support.apple.com/en-gb/104996) · [Service Worker 的安全上下文要求](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API)
+首次打开和安装后，应在目标浏览器或已安装的应用里在线加载一次。正式开始记数据前，先在最终使用的入口中创建一条临时任务，刷新并确认能保留。Safari 的独立网页 App 可能使用单独的存储空间，可用备份迁移浏览器中的旧数据。[Safari 网页 App 存储](https://support.apple.com/en-gb/104996) · [Service Worker 的安全上下文要求](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API)
 
 ## 每天怎么用
 
@@ -44,6 +37,8 @@ npm run preview
 
 重复规则支持每日、自选星期、每月指定日期、固定日间隔及可选结束日期。某个月没有所选日（如 2 月没有 31 日）时，该月不生成该次任务。重复任务在应用打开并识别到当天日期后生成，同一天可反复进入。应用整天未打开时，该天未生成的重复任务保持「无记录」，需要时可在「今日任务」切回原日期手动补录。延期保留原始安排并创建新的单次任务；若原系列在延期目的日期本来还有一次例行任务，当天会看到两条独立记录。
 
+编辑重复任务时，可以选择同时更新后续重复任务。删除时可以选择「仅删除当天」或「删除全部」。删除全部会停止后续重复，并永久删除整个系列的记录，包括已完成的记录和从该系列延期生成的单次任务。
+
 ## 数据保存、备份和迁移
 
 浏览器通过 Dexie 将任务定义、执行快照、分类、模板、日期记录、延期关系和偏好存入 IndexedDB 的独立表。唯一的「任务 ID + 日期」索引防止重复生成，同一事务内完成关键写入。时间戳以 ISO UTC 保存，任务日期按设置中的时区划分，默认为 `Europe/London`。修改系列规则或归档系列会保留既有执行快照。
@@ -54,6 +49,22 @@ npm run preview
 - **清除数据**。需要在清除对话框输入 `CLEAR` 后再确认。清除后重建初始分类和偏好，模板列表为空。
 
 应用直接把个人数据写入浏览器存储。缓存主要保存应用文件，备份文件用于恢复个人记录。清理网站数据、系统回收存储、某些卸载方式或私密浏览都可能影响持久保存。[浏览器存储配额与回收机制](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria)
+
+## 在 Mac 上本地开发
+
+打开终端，在已下载或克隆的仓库根目录运行以下命令。需要 Node.js 22.12 或更新版本。
+
+```bash
+npm ci
+npm run build
+npm run preview
+```
+
+在 Chrome 或 Safari 打开 [http://localhost:4173](http://localhost:4173/)。日常重启本地服务器只需在该目录执行 `npm run preview`。改动代码后重新运行 `npm run build`。终端按 `Control + C` 可停止服务。首次成功加载生产版后，Service Worker 会缓存应用文件，缓存保留时可以离线启动。
+
+开发时可用 `npm run dev` 并打开 [http://localhost:5173](http://localhost:5173/)。5173 和 4173 属于不同的站点来源，分别存储数据。带实际记录的日常工作建议固定使用同一个地址、端口和浏览器配置。
+
+这里的 `localhost` 仅供运行服务器的设备本地预览。线上部署使用独立的 HTTPS 地址，与本地预览各自保存浏览器数据。推送源码到 GitHub 后，仍需单独发布构建产物才能更新正式网站。
 
 ## 免费部署方式
 
@@ -83,13 +94,11 @@ Dexie 的版本定义位于 `src/database/db.ts`，备份格式及校验位于 `
 
 ```bash
 npm ci
-npm run test
+npm test -- tests/*.test.ts
 npm run build
 npx playwright install webkit
 npm run test:e2e
 ```
-
-本次验收中，7 项 Vitest 测试和 10 项 Playwright 测试全部通过，生产构建成功。Chrome 和 WebKit 均在本地服务器停止后验证了离线打开、勾选和重新读取数据。
 
 端到端测试使用本机 Chrome 和 Playwright WebKit，自动启动生产预览。运行测试时请先停止占用 4173 端口的本地预览。覆盖数据保存、刷新和重新打开、完成率、跨午夜、重复生成、归档、延期、备份格式校验、恢复、深色模式、响应式及离线保存。WebKit 是浏览器引擎测试，iPad 和 iPhone 是视口模拟。真实设备的主屏幕安装、系统存储回收、VoiceOver 和提示音效果仍需实机验收。
 
@@ -100,17 +109,14 @@ npm run test:e2e
 | Phase 1 · 已实现 | 总览、任务完成率热力图、今日任务、按日期查询及补录、重复规则、分类与模板、主题、中英文、IndexedDB、PWA、JSON 备份恢复。 |
 | Phase 2 | 习惯、长期目标与里程碑、完整月/周/日日历、每日/每周/每月复盘、时间戳专注计时。 |
 | Phase 3 | 长期趋势、热力图、时长分析和 CSV 导出。 |
-| Phase 4 · 待接入云端 | 单账号多设备同步、迁移预览和冲突处理已实现，自动远程备份留待后续。 |
+| Phase 4 · 可选云同步 | 单账号多设备同步、迁移预览和冲突处理已实现，自动远程备份留待后续。 |
 | Phase 5 · 需授权 | 基于真实记录的可选智能分析。 |
-
-本次交付保存在当前项目，未创建外部账号或公开发布。
-
 
 ## 为同一账号启用多设备同步
 
-1. 在你自己的 Supabase 账号中使用已有的项目。若选定 West Europe (London)，主数据库和认证服务位于伦敦区域。新项目依次应用 `202612060001_personal_sync.sql` 和 `202612060002_content_sync.sql`。已有第一版同步的项目只需应用第二个迁移，并在部署新版网页前完成迁移。[区域说明](https://supabase.com/docs/guides/platform/regions)
+1. 在你自己的 Supabase 账号中使用已有的项目。若选定 West Europe (London)，主数据库和认证服务位于伦敦区域。新项目先依次应用 `202612060001_personal_sync.sql` 和 `202612060002_content_sync.sql`。已有项目按实际状态应用尚未运行的迁移。使用增量协议时，接着应用 `202612060003_incremental_sync.sql`，并按[增量同步交接](docs/incremental-sync.md)为目标账号启用。[区域说明](https://supabase.com/docs/guides/platform/regions)
 2. 在 Authentication 中为自己准备一个邮箱和密码账号，并关闭公众注册。应用登录页只提供已有账号的登录入口。配置时只需使用 Supabase 项目网址和以 `sb_publishable_` 开头的公开密钥。数据库密码和服务端密钥应留在管理端。[认证配置](https://supabase.com/docs/guides/auth/general-configuration)
-3. 按 `.env.example` 设置两个构建变量，重新运行 `npm run build`，将 `dist/` 发布到现有 Cloudflare Pages 项目。配置缺省时，应用照常本地运行。
+3. 按 `.env.example` 设置两个构建变量，重新运行 `npm run build`，将 `dist/` 发布到目标 Cloudflare Pages 项目。配置缺省时，应用照常本地运行。
 4. 在 Mac、iPhone 和 iPad 上分别从原先使用的入口导出备份，再在同一个线上地址打开「设置 → 跨设备同步」，使用同一个账号登录。逐台点击「预览同步」，确认记录数量和冲突后，再启用该设备的同步。来自旧本机地址的数据可先恢复到一个空的、尚未连接云同步的浏览器，在该浏览器完成同步预览。
 5. 启用后，应用在前台约每 20 秒检查同步，也会在回到应用或恢复网络时检查。任务、执行历史、延期关系、分类、模板、随手记原文及转任务链接、截止倒计时和偏好保存在本机与 Supabase 账号下。认证会话、缓存和临时页面状态留在各设备。
 6. 已启用旧版同步的设备升级后，打开「设置 → 跨设备同步」查看同步预览，确认本机随手记原文和倒计时可上传后，自动同步才会恢复。第一个完成新版同步的设备建立账号的偏好，新加入的设备采用账号已有的偏好。各设备改动不同偏好字段可自动合并，修改同一字段或同一条记录时仍通过预览处理冲突。
